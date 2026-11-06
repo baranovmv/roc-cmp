@@ -1,0 +1,31 @@
+[project]
+name = "roc-cmp"
+version = "0.1.0"
+description = "Score how much a roc-toolkit dump WAV was distorted relative to a reference WAV"
+authors = [
+    { name = "Misha Baranov", email = "baranov.mv@gmail.com" }
+]
+requires-python = ">=3.8"
+dependencies = [
+    "matplotlib>=3.7.5",
+    "numpy>=1.15",
+    "pyyaml>=3.13",
+    "scipy>=1.1",
+    "soundfile>=0.12",
+]
+
+[project.scripts]
+roc-cmp = "roc_cmp:main"
+udp-proxy = "udp_proxy:main"
+
+[build-system]
+requires = ["uv_build>=0.10.11,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["roc_cmp", "udp_proxy"]
+
+[dependency-groups]
+dev = [
+    "pytest>=3.8",
+]
