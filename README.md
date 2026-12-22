@@ -3,7 +3,7 @@ Fuzzy audio file comparison that tolerates resampling artifacts and leading/trai
 
 CLI tool for CI of [roc-toolkit](https://github.com/roc-streaming/roc-toolkit): scores how much a
 music file was damaged while being streamed, by comparing the reference WAV with the WAV dumped by
-`roc-recv`. Only `numpy` and `scipy` are used.
+`roc-recv`. Only `numpy`, `scipy` and `soundfile` are used.
 
 ```sh
 uv run roc-cmp REF DUMP --events                    # also list every glitch
@@ -81,40 +81,27 @@ for it instead of sleeping; the proxy also logs `ready`.
 
 ## Python versions
 
-Python **3.5 and newer**. The floor comes from what the code really needs: `async`/`await`
-(`udp-proxy`), the `typing` module, the `@` matrix operator and `math.gcd` (`roc-cmp`). Newer
-syntax and APIs (f-strings, dataclasses, `X | None`, `asyncio.run`, ...) are deliberately not used.
-Python 3.4 (Ubuntu 14.04) is not supported.
+Python **3.8 and newer**. The floor is what the build backend (`uv_build`) and `soundfile` need.
+Older syntax is still preferred where cheap, but f-strings, dataclasses etc. are not used.
 
-`udp-proxy` needs only the standard library and PyYAML (>= 3.13); `roc-cmp` also needs numpy (>= 1.15)
-and scipy (>= 1.1). The whole test suite is run on CPython 3.5.5 (numpy 1.15.2, scipy 1.1.0),
-3.6.15 (1.19.5, 1.5.3), 3.7.12 and 3.8 to 3.14 (newest installable numpy/scipy for each).
+`udp-proxy` needs only the standard library and PyYAML (>= 3.13); `roc-cmp` also needs numpy,
+scipy and soundfile (>= 0.12).
 
 Default `python3` in the roc-toolkit CI images (`rocstreaming/env-*`):
 
 | image | python3 | |
 |---|---|---|
-| ubuntu 14.04 | 3.4 | not supported |
-| ubuntu 16.04 | 3.5 | ok, the minimum |
-| ubuntu 18.04 | 3.6 | ok |
+| ubuntu 14.04 / 16.04 / 18.04 | 3.4 / 3.5 / 3.6 | not supported |
 | ubuntu 20.04 / 22.04 / 24.04 / 26.04 | 3.8 / 3.10 / 3.12 / 3.14 | ok |
 | debian, alpine, fedora, arch | 3.13, 3.12, 3.14, 3.14 | ok |
-| opensuse leap | 3.6 (15.x), 3.13 (16.x) | ok |
+| opensuse leap | 3.6 (15.x), 3.13 (16.x) | 16.x only |
 
 These images install only the distro's `python` (Python 2 on Ubuntu <= 20.04), so `python3`, pip
 and the dependencies have to be added to the image for the tools to run there.
 
-Installing on an old interpreter: `pip install .` from the source tree needs Python >= 3.8 because of
-the build backend. On older ones install the wheel built elsewhere (`uv build --wheel`, it is pure
-Python) or run from the source tree:
-
-```sh
-PYTHONPATH=src python3 -m udp_proxy proxy.yaml
-PYTHONPATH=src python3 -m roc_cmp REF DUMP
-```
-
-roc-recv dumps are 24-bit WAV, which scipy reads only since 1.6 (Python 3.7); `roc-cmp` has its own
-reader for them, so older scipy works too.
+roc-recv dumps are 24-bit WAV; they are read by `soundfile`, which wraps libsndfile. Its wheels
+bundle libsndfile on glibc >= 2.28 Linux, macOS and Windows; elsewhere (e.g. alpine) install the
+system package (`libsndfile`, `libsndfile1`). The roc-toolkit CI images already have it.
 
 ## Test data
 

@@ -69,9 +69,10 @@ def align(
     lags = np.full(n_blocks, np.nan)
     ncc = np.zeros(n_blocks)
 
-    def block_seg(b):
-        return dump[b * block : (b + 1) * block]
+    def block_seg(b, n_segments=1):
+        return dump[b * block : (b + n_segments) * block]
 
+    # numpy 1.15 doesn't have sliding_window_view
     energy = np.array([float(np.mean(block_seg(b).astype(np.float64) ** 2)) for b in range(n_blocks)])
     active = np.where(energy > SILENT_MS)[0]
     if len(active) == 0 or len(ref) < block:
@@ -85,7 +86,7 @@ def align(
     plen = int(probe_s * rate)
     cands = []
     for b in picks:
-        seg = dump[b * block : b * block + plen]
+        seg = block_seg(b, n_segments=2)
         if len(seg) < plen // 2 or float(seg @ seg) <= 0:
             continue
         pos, score = rf.search(seg, -len(ref), len(ref))

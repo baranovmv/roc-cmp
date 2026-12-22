@@ -5,9 +5,8 @@ import wave
 
 import numpy as np
 import pytest
-from scipy.io import wavfile
 
-from roc_cmp.audio import _read_pcm24, load_wav
+from roc_cmp.audio import load_wav
 
 
 def chunk(chunk_id: bytes, payload: bytes) -> bytes:
@@ -44,41 +43,24 @@ def random_24bit(frames: int, channels: int) -> np.ndarray:
 
 @pytest.mark.parametrize("channels", [1, 2, 3])
 @pytest.mark.parametrize("tag", [1, 0xFFFE])
-def test_pcm24_reader(workdir, channels, tag):
+def test_load_wav_24bit(workdir, channels, tag):
     x = random_24bit(1000, channels)
     # an odd-sized chunk (padded) before the data must be skipped
     path = write(workdir, "a.wav", pcm24_wav(x, 48000, tag, chunk(b"LIST", b"abc")))
-    rate, got = _read_pcm24(path)
-    assert rate == 48000
-    assert got.dtype == np.int32
-    assert got.shape == ((1000,) if channels == 1 else (1000, channels))
-    assert np.array_equal(got.reshape(1000, channels), x << 8)  # left-justified, like scipy >= 1.6
-
-
-def test_pcm24_reader_matches_scipy_when_scipy_supports_it(workdir):
-    path = write(workdir, "a.wav", pcm24_wav(random_24bit(500, 2)))
-    try:
-        rate, expected = wavfile.read(path)
-    except ValueError:
-        pytest.skip("this scipy cannot read 24-bit WAV, which is what the fallback is for")
-    got_rate, got = _read_pcm24(path)
-    assert got_rate == rate and got.dtype == expected.dtype and np.array_equal(got, expected)
-
-
-def test_pcm24_reader_tolerates_truncated_data(workdir):
-    data = pcm24_wav(random_24bit(100, 2))
-    path = write(workdir, "a.wav", data[:-7])  # cut in the middle of the last frames
-    assert _read_pcm24(path)[1].shape == (98, 2)
-
-
-def test_load_wav_converts_24bit_to_float(workdir):
-    x = random_24bit(300, 2)
-    audio = load_wav(write(workdir, "a.wav", pcm24_wav(x)))
-    assert audio.rate == 44100 and audio.samples.shape == (300, 2)
+    audio = load_wav(path)
+    assert audio.rate == 48000
+    assert audio.samples.dtype == np.float32
+    assert audio.samples.shape == (1000, channels)
     assert np.allclose(audio.samples, x / 2.0 ** 23, atol=1e-7)
 
 
-def test_pcm24_reader_ignores_other_formats(workdir):
+def test_load_wav_tolerates_truncated_data(workdir):
+    data = pcm24_wav(random_24bit(100, 2))
+    path = write(workdir, "a.wav", data[:-7])  # cut in the middle of the last frames
+    assert load_wav(path).samples.shape == (98, 2)
+
+
+def test_load_wav_other_formats_and_errors(workdir):
     path = os.path.join(workdir, "pcm16.wav")
     w = wave.open(path, "wb")
     w.setnchannels(1)
@@ -86,10 +68,10 @@ def test_pcm24_reader_ignores_other_formats(workdir):
     w.setframerate(8000)
     w.writeframes(b"\0\1" * 10)
     w.close()
-    assert _read_pcm24(path) is None
     assert load_wav(path).samples.shape == (10, 1)
 
     path = write(workdir, "junk.wav", b"not a wav file at all")
-    assert _read_pcm24(path) is None
     with pytest.raises(ValueError):
         load_wav(path)
+    with pytest.raises(OSError):
+        load_wav(os.path.join(workdir, "missing.wav"))
