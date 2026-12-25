@@ -5,13 +5,32 @@ CLI tool for CI of [roc-toolkit](https://github.com/roc-streaming/roc-toolkit): 
 music file was damaged while being streamed, by comparing the reference WAV with the WAV dumped by
 `roc-recv`. Only `numpy`, `scipy` and `soundfile` are used.
 
+Default workflow:
+
+```sh
+# 1. acquire a WAV from the bundled reference mp3 into a temporary folder
+TMP=$(mktemp -d)
+uv run roc-cmp --reference-path "$TMP/ref.wav"
+
+# 2. perform the tests: stream "$TMP/ref.wav" through roc-send -> roc-recv (optionally via
+#    udp-proxy) and dump the received audio to "$TMP/dump.wav"
+
+# 3. run scoring (prints the report; exit status 1 if a score bound is violated)
+uv run roc-cmp "$TMP/ref.wav" "$TMP/dump.wav" --score-low 90
+
+rm -rf "$TMP"
+```
+
+Other options:
+
 ```sh
 uv run roc-cmp REF DUMP --events                    # also list every glitch
 uv run roc-cmp REF DUMP --json                      # machine-readable
 uv run roc-cmp REF DUMP --min-score 95              # exit status 1 if score < 95
 uv run roc-cmp REF DUMP --max-score 50              # exit status 1 if score > 50 (loss must be audible)
-uv run roc-cmp REF DUMP --expect 90:99              # exit status 1 if score is outside 90..99 (`97:`, `:50` ok)
-uv run roc-cmp --reference-path                     # print path of the bundled reference WAV
+uv run roc-cmp REF DUMP --score-low 90 --score-high 99  # exit status 1 if score is outside 90..99 (either bound optional)
+uv run roc-cmp --reference-path                     # print path of the bundled reference mp3
+uv run roc-cmp --reference-path OUT.wav             # decode it into OUT.wav (float32, original rate and channels)
 ```
 
 ## Score

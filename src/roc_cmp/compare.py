@@ -75,6 +75,34 @@ class Result:
         d["glitches"] = [g._asdict() for g in self.glitches]
         return d
 
+    def fmt(self, events: bool = False) -> str:
+        r = self
+        lines = ["score: {:.1f} / 100".format(r.score)]
+        if not r.detected:
+            lines.append("verdict: {}".format(r.reason))
+            return "\n".join(lines)
+        lines += [
+            "reference: {:.1f}s, dump: {:.1f}s".format(r.ref_duration, r.dump_duration),
+            "active dump span: {:.2f}s .. {:.2f}s (reference offset {:+.3f}s, drift {:.1f} ms)".format(
+                r.active_start, r.active_end, r.ref_offset, r.drift_ms
+            ),
+            "reference coverage: {:.1f}%".format(100 * r.coverage),
+            "glitches: {} ({:.2f}% of active time affected), median spectral distance {:.2f} dB".format(
+                r.glitch_count, 100 * r.bad_fraction, r.median_lsd
+            ),
+        ]
+        if r.jumps:
+            lines.append("timeline jumps: {}".format(r.jumps))
+        if events and r.glitches:
+            lines.append("glitch events (dump time -> reference time):")
+            for g in r.glitches:
+                lines.append(
+                    "  {:8.3f}s .. {:8.3f}s  ref {:8.3f}s  {:10s} {:5.1f} dB".format(
+                        g.start, g.end, g.ref_start, g.kind, g.lsd
+                    )
+                )
+        return "\n".join(lines)
+
 
 def _band_matrix() -> np.ndarray:
     """(N_BANDS, N_FFT//2+1) averaging matrix over log-spaced bands, 100 Hz to Nyquist."""
